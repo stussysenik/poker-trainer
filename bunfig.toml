@@ -1,0 +1,5 @@
+# Expo/Metro resolves transitive dependencies from the package's real
+# location; bun's isolated linker hides them in the .bun store where Metro
+# cannot find them. Hoisted layout matches the npm model this repo documents.
+[install]
+linker = "hoisted"

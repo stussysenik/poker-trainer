@@ -1,0 +1,31 @@
+{
+  "name": "poker-trainer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Poker Trainer - REA adapted poker training simulator in Expo/React Native",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "bun run dev:app",
+    "dev:app": "./scripts/free-port.sh 8081 && bun run --cwd apps/mobile start",
+    "web": "./scripts/free-port.sh 8081 && bun run --cwd apps/mobile web",
+    "typecheck": "npm run typecheck:packages && npm run typecheck:app",
+    "typecheck:packages": "tsc --noEmit -p tsconfig.base.json",
+    "typecheck:app": "tsc --noEmit -p apps/mobile/tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm test",
+    "docs:machines": "UPDATE_DOCS=1 vitest run packages/state/src/catalog.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.0.18"
+  }
+}

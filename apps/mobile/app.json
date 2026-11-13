@@ -1,0 +1,23 @@
+{
+  "name": "Poker Trainer",
+  "slug": "poker-trainer",
+  "version": "0.1.0",
+  "orientation": "portrait",
+  "scheme": "pokertrainer",
+  "userInterfaceStyle": "automatic",
+  "newArchEnabled": true,
+  "ios": {
+    "supportsTablet": true,
+    "infoPlist": {
+      "NSUserTrackingUsageDescription": "This app asks for permission to track advertising identifier.",
+      "LSApplicationQueriesSchemes": ["pokerstars", "partypoker", "zyngapoker"]
+    }
+  },
+  "android": {
+    "predictiveBackGestureEnabled": false
+  },
+  "web": {
+    "bundler": "metro"
+  },
+  "plugins": ["expo-router", "expo-asset"]
+}
