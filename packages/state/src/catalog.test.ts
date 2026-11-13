@@ -1,42 +1,51 @@
+/// <reference types="node" />
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MACHINE_CATALOG, getAgentCatalog } from './catalog';
-import { MACHINE_REGISTRY, collectEventTypes, collectStatePaths } from './registry';
+import { collectEventTypes, collectStatePaths } from './agent';
+import { MACHINE_CATALOG, renderCatalogMarkdown } from './catalog';
+import { MACHINE_REGISTRY } from './registry';
 
 /**
- * Catalog drift test. The catalog is the agent contract; if a machine is
- * added, renamed or re-typed without updating MACHINE_CATALOG, this fails.
+ * The catalog is documentation that cannot lie.
+ *
+ * If a machine gains a state and nobody documents it, this test fails. If a
+ * state is documented that the machine does not have, it fails too. That is the
+ * whole reason the docs are worth reading.
  */
-describe('state catalog drift', () => {
-  it('catalogues exactly the machines in the registry', () => {
-    expect([...MACHINE_CATALOG.map((doc) => doc.id)].sort()).toEqual(
-      Object.keys(MACHINE_REGISTRY).sort(),
-    );
+
+describe('machine catalog', () => {
+  it('documents every registered machine exactly once', () => {
+    const registered = Object.keys(MACHINE_REGISTRY).sort();
+    const documented = MACHINE_CATALOG.map((machine) => machine.id).sort();
+    expect(documented).toEqual(registered);
   });
 
-  it('catalog states match registry state paths for every machine', () => {
-    for (const [id, machine] of Object.entries(MACHINE_REGISTRY)) {
-      const doc = MACHINE_CATALOG.find((entry) => entry.id === id);
-      expect(doc, `missing catalog entry for machine "${id}"`).toBeDefined();
-      expect([...(doc?.states ?? [])].sort(), `states drift for "${id}"`).toEqual(
-        collectStatePaths(machine),
-      );
-    }
-  });
+  for (const machine of MACHINE_CATALOG) {
+    describe(machine.id, () => {
+      const implementation = MACHINE_REGISTRY[machine.id as keyof typeof MACHINE_REGISTRY];
 
-  it('catalog events match registry event types for every machine', () => {
-    for (const [id, machine] of Object.entries(MACHINE_REGISTRY)) {
-      const doc = MACHINE_CATALOG.find((entry) => entry.id === id);
-      expect(doc, `missing catalog entry for machine "${id}"`).toBeDefined();
-      expect([...(doc?.events ?? [])].sort(), `events drift for "${id}"`).toEqual(
-        collectEventTypes(machine),
-      );
-    }
-  });
+      it('lists exactly the states the machine has', () => {
+        expect([...machine.states].sort()).toEqual(collectStatePaths(implementation));
+      });
 
-  it('getAgentCatalog returns a JSON-safe payload', () => {
-    const catalog = getAgentCatalog();
-    expect(catalog.schemaVersion).toBe(1);
-    expect(catalog.machines.length).toBe(Object.keys(MACHINE_REGISTRY).length);
-    expect(() => JSON.stringify(catalog)).not.toThrow();
+      it('lists exactly the events the machine accepts', () => {
+        expect([...machine.events].sort()).toEqual(collectEventTypes(implementation));
+      });
+
+      it('explains what it replaced and what it guarantees', () => {
+        expect(machine.summary.length).toBeGreaterThan(20);
+        expect(machine.replaced.length).toBeGreaterThan(10);
+        expect(machine.guarantees.length).toBeGreaterThanOrEqual(2);
+      });
+    });
+  }
+
+  it('writes docs/state-machines.md when asked', () => {
+    if (process.env.UPDATE_DOCS !== '1') return;
+    const target = join(process.cwd(), 'docs', 'state-machines.md');
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, renderCatalogMarkdown(), 'utf8');
+    expect(true).toBe(true);
   });
 });

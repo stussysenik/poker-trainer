@@ -1,23 +1,24 @@
 {
-  "name": "Poker Trainer",
-  "slug": "poker-trainer",
-  "version": "0.1.0",
-  "orientation": "portrait",
-  "scheme": "pokertrainer",
-  "userInterfaceStyle": "automatic",
-  "newArchEnabled": true,
-  "ios": {
-    "supportsTablet": true,
-    "infoPlist": {
-      "NSUserTrackingUsageDescription": "This app asks for permission to track advertising identifier.",
-      "LSApplicationQueriesSchemes": ["pokerstars", "partypoker", "zyngapoker"]
+  "expo": {
+    "name": "Poker Trainer",
+    "slug": "poker-trainer",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "pokertrainer",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "se.pokertrainer.app"
+    },
+    "android": {
+      "package": "se.pokertrainer.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
     }
-  },
-  "android": {
-    "predictiveBackGestureEnabled": false
-  },
-  "web": {
-    "bundler": "metro"
-  },
-  "plugins": ["expo-router", "expo-asset"]
+  }
 }

@@ -1,23 +1,28 @@
-export { appMachine, type AppEvent } from './app';
-export { captureMachine, type CaptureEvent } from './capture';
-export { insightsMachine, type InsightsEvent } from './insights';
-export { onboardingMachine, type OnboardingEvent } from './onboarding';
-export { quizMachine, type QuizEvent } from './quiz';
-export { taskRowMachine, type TaskRowEvent } from './taskRow';
-export { tasksMachine, type TasksEvent } from './tasks';
-export { transferMachine, type TransferEvent } from './transfer';
-export { undoMachine, type UndoEvent } from './undo';
-export {
-  MACHINE_REGISTRY,
-  collectEventTypes,
-  collectStatePaths,
-  type MachineKey,
-} from './registry';
-export { MACHINE_CATALOG, getAgentCatalog, type MachineDoc } from './catalog';
-export {
-  clearAgentSessions,
-  getAgentSessions,
-  publishAgentState,
-  useAgentPublish,
-  type AgentSnapshot,
-} from './agentBridge';
+/**
+ * @poker/state — interaction state, as machines.
+ *
+ * Screens subscribe; they do not invent booleans. The registry makes every
+ * machine discoverable, the catalog documents it, and the agent bridge reports
+ * it live — three views of one source of truth.
+ */
+
+export { bootMachine } from './machines/boot';
+export { drillMachine, drillProgress } from './machines/drill';
+export type { DrillContext, DrillEvent, DrillInput } from './machines/drill';
+export { lessonMachine, lessonStepCount } from './machines/lesson';
+export type { LessonContext, LessonEvent } from './machines/lesson';
+export { oddsLabMachine, heroReady, randomBoard } from './machines/oddsLab';
+export type { OddsContext, OddsEvent, Cards, Slot, Zone } from './machines/oddsLab';
+export { commandMachine } from './machines/command';
+export type { CommandContext, CommandEvent } from './machines/command';
+export { rangeExplorerMachine, rangeView } from './machines/rangeExplorer';
+export type { RangeContext, RangeEvent } from './machines/rangeExplorer';
+
+export { MACHINE_REGISTRY, MACHINE_KEYS, machineById } from './registry';
+export type { MachineKey } from './registry';
+
+export { MACHINE_CATALOG, getAgentCatalog, catalogFor, renderCatalogMarkdown } from './catalog';
+export type { AgentCatalog, AgentMachineDoc, AgentState, AgentSession } from './agent';
+export { getSessionState, subscribeAgentState, publishAgentState, snapshotPath } from './agent';
+
+export { useActor, useAgentPublish, useAgentSession } from './react';

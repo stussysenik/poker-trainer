@@ -1,103 +1,176 @@
-import React from 'react';
-import { ViewStyle, TouchableOpacity, Text as RNText } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, type PressableProps, type ViewStyle } from 'react-native';
+import { Pressable } from './Pressable';
+import { LAYOUT, RADII } from '../tokens';
 import { useTheme } from '../theme';
-import { RADII, TYPE } from '../tokens';
+import { Text } from './Text';
+import { Glyph } from './Glyph';
 
 /**
- * Button primitive - a fully accessible button with token-driven styling.
- * Supports semantic color roles and proper touch targets.
+ * Button: one component, five intents, every interaction state accounted for.
+ * Press, hover and focus are all derived from the same pressed/focused pair, so
+ * web and native behave identically instead of one being an afterthought.
  */
-export interface ButtonProps {
-  /** Semantic color role: primary, secondary, destructive, muted. */
-  variant?: 'primary' | 'secondary' | 'destructive' | 'muted';
-  /** Whether the button is disabled. */
-  disabled?: boolean;
-  /** Callback when pressed. */
-  onPress?: () => void;
-  /** Button label text. */
-  children: React.ReactNode;
-  /** Additional style overrides. */
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'quiet';
+export type ButtonSize = 'md' | 'lg';
+
+export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  label: string;
+  /** Optional leading glyph name rendered before the label. */
+  icon?: 'check' | 'close' | 'plus' | 'arrowRight';
+  loading?: boolean;
+  full?: boolean;
+  /** Trailing detail, e.g. a keyboard hint or a count. */
+  meta?: string;
   style?: ViewStyle;
-  /** Appearance: 'light' or 'dark'. */
-  appearance?: 'light' | 'dark';
-  /** Full width (100%). */
-  fullWidth?: boolean;
-  /** Accessible label. Defaults to the label text when it is a string. */
-  accessibilityLabel?: string;
 }
 
-/**
- * A button primitive with token-driven styling, proper touch targets,
- * and accessible states (hover/press/focus).
- */
-export const Button = React.forwardRef<React.ElementRef<typeof TouchableOpacity>, ButtonProps>(({ variant = 'muted', disabled, onPress, children, style, appearance, fullWidth = false, accessibilityLabel }, ref) => {
-  const { colors, layout } = useTheme(appearance);
+export function Button({
+  variant = 'primary',
+  size = 'lg',
+  label,
+  icon,
+  loading,
+  full,
+  meta,
+  disabled,
+  style,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: ButtonProps) {
+  const theme = useTheme();
+  const c = theme.colors;
+  const [pressed, setPressed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const isDisabled = Boolean(disabled) || Boolean(loading);
 
-  // Determine button colors based on variant
-  let bgColor: string;
-  let textColor: string;
-  let borderColor: string;
-
-  switch (variant) {
-    case 'primary':
-      bgColor = colors.accent;
-      textColor = colors.onAccent;
-      borderColor = colors.accent;
-      break;
-    case 'secondary':
-      bgColor = colors.surface;
-      textColor = colors.text;
-      borderColor = colors.border;
-      break;
-    case 'destructive':
-      bgColor = colors.critical;
-      textColor = colors.onAccent;
-      borderColor = colors.critical;
-      break;
-    case 'muted':
-      bgColor = colors.canvas;
-      textColor = colors.textMuted;
-      borderColor = colors.border;
-      break;
-  }
-
-  const buttonStyle: ViewStyle[] = [
-    {
-      minHeight: layout.controlHeight,
-      paddingVertical: 12,
-      paddingHorizontal: layout.gutter * 2,
-      backgroundColor: bgColor,
-      borderColor: borderColor,
-      borderWidth: 1,
-      borderRadius: RADII.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...(fullWidth && { alignSelf: 'stretch' as const }),
-      ...(disabled && { opacity: 0.5 }),
-    },
-    ...(style ? [style] : []),
-  ];
-
-  const textStyle = {
-    color: textColor,
-    fontWeight: '500' as const,
-    fontSize: TYPE.body.fontSize,
-    lineHeight: TYPE.body.lineHeight,
+  const base: ViewStyle = {
+    minHeight: size === 'lg' ? LAYOUT.controlHeightLarge : LAYOUT.controlHeight,
+    paddingHorizontal: theme.space[5],
+    borderRadius: RADII.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.space[2],
+    alignSelf: full ? 'stretch' : 'flex-start',
+    opacity: 1,
+    borderWidth: variant === 'ghost' || isDisabled ? 1 : 0,
   };
 
-  return (
-    <TouchableOpacity
-      ref={ref}
-      onPress={disabled ? undefined : onPress}
-      style={buttonStyle}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? (typeof children === 'string' ? children : undefined)}
-      accessibilityState={disabled ? { disabled: true } : {}}
-    >
-      <RNText style={textStyle}>{children}</RNText>
-    </TouchableOpacity>
-  );
-});
+  const intent: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+    primary: { bg: c.surfaceInverse, fg: c.textInverse },
+    secondary: { bg: c.surface, fg: c.text, border: c.border },
+    ghost: { bg: 'transparent', fg: c.text, border: c.border },
+    quiet: { bg: pressed ? c.surfaceSunken : 'transparent', fg: c.textSecondary },
+  };
 
-Button.displayName = 'Button';
+  // A disabled control is not a faded version of the live one: it is a
+  // different surface, with text that still passes contrast. Opacity alone
+  // would leave white-on-grey.
+  const colors = isDisabled
+    ? { bg: c.surfaceSunken, fg: c.textTertiary, border: c.border }
+    : intent[variant];
+  const disabledText = isDisabled;
+  const labelTone = variant === 'primary' ? 'inverse' : variant === 'quiet' ? 'secondary' : 'default';
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
+      disabled={isDisabled}
+      onPressIn={(e) => {
+        setPressed(true);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        setPressed(false);
+        onPressOut?.(e);
+      }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[
+        base,
+        { backgroundColor: colors.bg, borderColor: colors.border ?? 'transparent' },
+        focused ? { borderColor: c.focus, borderWidth: 1 } : null,
+        variant === 'primary' && pressed ? { opacity: 0.82 } : null,
+        style,
+      ]}
+      {...rest}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={disabledText ? c.textTertiary : variant === 'primary' ? c.textInverse : c.text} />
+      ) : (
+        <>
+          {icon ? (
+            <Glyph
+              name={icon}
+              size={14}
+              color={disabledText ? c.textTertiary : variant === 'primary' ? c.textInverse : c.text}
+            />
+          ) : null}
+          <Text
+            variant={size === 'lg' ? 'bodyStrong' : 'footnote'}
+            tone={disabledText ? 'tertiary' : labelTone}
+            style={{ fontWeight: '600' }}
+          >
+            {label}
+          </Text>
+          {meta ? (
+            <Text variant="caption" tone={disabledText ? 'tertiary' : variant === 'primary' ? 'inverse' : 'tertiary'}>
+              {meta}
+            </Text>
+          ) : null}
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export interface IconButtonProps extends Omit<PressableProps, 'children' | 'style'> {
+  glyph: 'chevronLeft' | 'arrowLeft' | 'close' | 'plus' | 'arrowRight';
+  label: string;
+  tone?: 'default' | 'inverse';
+  style?: ViewStyle;
+}
+
+/** A 44pt minimum target around a 16pt glyph, with a visible focus ring. */
+export function IconButton({ glyph, label, tone = 'default', style, disabled, ...rest }: IconButtonProps) {
+  const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      hitSlop={6}
+      style={({ pressed }) => [
+        {
+          width: LAYOUT.controlHeight,
+          height: LAYOUT.controlHeight,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: RADII.md,
+          opacity: disabled ? 0.35 : pressed ? 0.6 : 1,
+          borderWidth: focused ? 1 : 0,
+          borderColor: theme.colors.focus,
+        },
+        style,
+      ]}
+      {...rest}
+    >
+      <Glyph
+        name={glyph}
+        size={17}
+        color={tone === 'inverse' ? theme.colors.textInverse : theme.colors.text}
+      />
+    </Pressable>
+  );
+}

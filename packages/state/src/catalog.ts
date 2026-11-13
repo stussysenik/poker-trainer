@@ -1,200 +1,141 @@
-/**
- * Static, JSON-safe description of every machine in the product.
- * The catalog is the agent contract: `states` and `events` are drift-tested
- * against the implementations in `registry.ts`, so it cannot rot silently.
- */
-export interface MachineDoc {
-  readonly id: string;
-  readonly title: string;
-  readonly summary: string;
-  readonly replaced: string;
-  readonly states: readonly string[];
-  readonly events: readonly string[];
-  readonly guarantees: readonly string[];
-}
+import type { AgentCatalog, AgentMachineDoc } from './agent';
+import { AGENT_SCHEMA_VERSION } from './agent';
+import { MACHINE_REGISTRY } from './registry';
 
-export const MACHINE_CATALOG: readonly MachineDoc[] = [
+/**
+ * The five implicit state machines in the product, made explicit.
+ *
+ * Each entry names the state that used to be a flag, the states that replaced
+ * it, and the guarantee the machine now provides. The catalog is the contract
+ * between design, engineering and an agent reading the codebase.
+ */
+
+export const MACHINE_CATALOG: readonly AgentMachineDoc[] = [
   {
-    id: 'app',
+    id: 'boot',
     title: 'Boot and first-run gate',
     summary:
-      'Hydrates the local store, then gates the app behind onboarding or an explicit degraded screen.',
-    replaced: '`isReady` + `isFirstRun` + nullable error, rendered over a half-mounted task list.',
-    states: ['degraded', 'loading', 'onboardingActive', 'onboardingPersisting', 'ready'],
-    events: [
-      'BACK',
-      'FAILURE',
-      'FINISH',
-      'NEXT',
-      'ONBOARDING_DONE',
-      'PERSIST_DONE',
-      'PERSIST_FAILURE',
-      'READY',
-      'RETRY',
-    ],
+      'Hydrates the local store, then decides between onboarding, the trainer, or an explicit retry screen.',
+    replaced: '`isLoading`, `hasOnboarded`, `error` — three booleans that could all be false at once.',
+    states: ['loading', 'onboarding', 'ready', 'degraded'],
+    events: ['HYDRATED', 'HYDRATION_FAILED', 'ONBOARDING_DONE', 'SKIP_ONBOARDING', 'RETRY'],
     guarantees: [
-      'The app never renders past boot before hydration finishes.',
-      'A failed bootstrap has a retry, not a white screen.',
-      'Onboarding completion is persisted before the gate opens.',
+      'No data screen mounts before hydration finishes.',
+      'A failed read offers retry, never a blank trainer.',
+      'Onboarding cannot be re-entered once dismissed.',
     ],
   },
   {
-    id: 'capture',
-    title: 'Task capture and capacity gate',
+    id: 'drill',
+    title: 'Drill session',
     summary:
-      'The add-task composer: closed, blocked by capacity, composing, saving, or failed. Exactly one at a time.',
-    replaced: '`isComposerOpen`, `isSaving`, `error`, `isFull` four booleans with invalid combinations.',
-    states: ['atCapacity', 'closed', 'composing', 'error', 'saving'],
-    events: ['CHANGE', 'CLOSE', 'FAILURE', 'OPEN', 'RETRY', 'SUBMIT', 'SUCCESS'],
+      'One question at a time: idle, asking, reveal, summary. Answers score once, in one state.',
+    replaced: '`isAnswered` + `isCorrect` + `selected` + `hasNext`, with double-scoring on a fast double tap.',
+    states: ['idle', 'asking', 'reveal', 'summary'],
+    events: ['START', 'ANSWER', 'NEXT', 'RESTART'],
     guarantees: [
-      'A second submit while saving cannot create a second task.',
-      'Opening the composer at capacity lands in the capacity state, never a silently disabled button.',
-      'A failed save keeps the draft so nothing typed is lost.',
-      'Input longer than the limit is refused at the guard, not after the write.',
+      'A second ANSWER in reveal is ignored, so a double tap cannot score twice.',
+      'NEXT does nothing until an answer is locked.',
+      'The summary is unreachable before the last question.',
+      'Every drill is generated from a seed, so a session is reproducible.',
     ],
   },
   {
-    id: 'insights',
-    title: 'History and insights read',
+    id: 'lesson',
+    title: 'Lesson player with visit history',
     summary:
-      'Loading, ready, empty, refreshing and retryable error states for the history screen.',
-    replaced: '`data && !loading && !error` rendering with an empty array as a stand-in for empty.',
-    states: ['empty', 'error', 'idle', 'loading', 'ready', 'refreshing'],
-    events: [
-      'DISMISS',
-      'ERROR',
-      'LOAD',
-      'LOAD_FAILURE',
-      'LOAD_SUCCESS',
-      'REFRESH',
-      'REFRESH_FAILURE',
-      'REFRESH_SUCCESS',
-      'RETRY',
-    ],
+      'A stepper over authored steps, a reference sheet that resumes where it left off, and back that returns the last step actually seen.',
+    replaced: '`step` index alone, which sent back to step n-1 even when the reader had skipped around.',
+    states: ['closed', 'studying', 'studying.step', 'studying.reference', 'complete'],
+    events: ['START', 'NEXT', 'BACK', 'OPEN_REFERENCE', 'CLOSE_REFERENCE', 'RESTART', 'CLOSE'],
     guarantees: [
-      'Refreshing never blanks a populated history screen.',
-      'A zero-history account is an explicit empty state, not a spinner that never ends.',
-      'A failed refresh keeps the last good data and surfaces the error.',
+      'Back returns the previously visited step, not the numerically previous one.',
+      'Closing the reference sheet resumes the exact step it was opened from (deep history).',
+      'Back at the first step is a no-op rather than a blank player.',
     ],
   },
   {
-    id: 'onboarding',
-    title: 'First-run walkthrough',
+    id: 'oddsLab',
+    title: 'Odds lab card entry',
     summary:
-      'Three named steps (welcome, limit, first task) with a visited stack so back always lands on a screen already seen.',
-    replaced: '`stepIndex` decremented by one, which desynchronises from what was actually visited.',
-    states: ['done', 'firstTask', 'limit', 'welcome'],
-    events: ['BACK', 'FINISH', 'NEXT'],
+      'Placing cards, rejecting a duplicate without losing the selection, sampling equity, showing a result that belongs to the visible cards.',
+    replaced: '`board[]`, `hero[]`, `isCalculating`, `result` with no rule tying the result to the cards.',
+    states: ['editing', 'editing.placing', 'editing.rejected', 'calculating', 'result', 'error'],
+    events: ['FOCUS', 'PICK', 'CLEAR', 'CALCULATE', 'RESET', 'SET_MODE'],
     guarantees: [
-      'Back never fabricates a step the user has not seen.',
-      'Finishing the walkthrough is idempotent.',
-      'Running out of steps routes to the limit screen, never a dead end.',
+      'A card cannot occupy two slots; duplicates are rejected with feedback, not silently ignored.',
+      'Editing any card while a result is visible returns to editing and clears the stale number.',
+      'The measured villain is the one on the table when the mode is exact cards.',
+      'Calculate before two hero cards exist is not a valid transition.',
+      'A failed simulation keeps the cards so nothing is retyped.',
     ],
   },
   {
-    id: 'quiz',
-    title: 'Quiz exercise',
-    summary:
-      'Interactive poker exercise with question, submit, and feedback flow. One question at a time.',
-    replaced: '`isQuestionOpen`, `isAnswering`, `isFeedback`, `isComplete` four booleans with invalid combinations.',
-    states: ['closed', 'composing', 'idle', 'saving'],
-    events: ['NEXT', 'OPEN', 'SUBMIT'],
+    id: 'command',
+    title: 'Command palette',
+    summary: 'Closed, open (browsing or searching), executing. Keyboard-first, one selection at a time.',
+    replaced: '`isOpen` + `query` + `selectedIndex` in three components that each owned half the keyboard.',
+    states: ['closed', 'open', 'open.browsing', 'open.searching', 'executing'],
+    events: ['OPEN', 'CLOSE', 'CHANGE', 'MOVE', 'RUN'],
     guarantees: [
-      'A submission auto-resolves; the screen can never hang on an in-flight write.',
-      'Advancing is only possible after feedback completes.',
-      'XP is awarded exactly once per answered question.',
+      'Selection is clamped to the result count; it never points at a missing row.',
+      'A command runs once: executing is a state, and input is ignored while it commits.',
+      'Closing clears the query, so reopening is a fresh palette.',
     ],
   },
   {
-    id: 'taskRow',
-    title: 'Swipeable task row',
-    summary:
-      'Per-row gesture lifecycle. Tap or swipe arms a resolution, which is committed once and only once.',
-    replaced: '`translateX` + `isCompleting` + `isSwiping`, duplicated across row, list and screen.',
-    states: ['committing', 'dragging', 'resolved', 'resting'],
-    events: ['DRAG_END', 'DRAG_MOVE', 'DRAG_START', 'RESET', 'RESOLVE', 'RETRY', 'TAP'],
+    id: 'rangeExplorer',
+    title: 'Range explorer',
+    summary: 'Browsing a preset grid or inspecting one hand class, with position and action as one context.',
+    replaced: 'Four independent pieces of screen state, letting the header percentage disagree with the grid.',
+    states: ['browsing', 'inspecting'],
+    events: ['SET_POSITION', 'SET_SCENARIO', 'INSPECT', 'BLUR', 'PIN', 'UNPIN'],
     guarantees: [
-      'Gesture events are ignored while a write is in flight.',
-      'Any release returns the row to resting without writing.',
-      'A tap and a flick cannot both resolve the same task.',
-      'RESET always returns the row to resting, from any state.',
-    ],
-  },
-  {
-    id: 'tasks',
-    title: 'Today task list read',
-    summary:
-      'The first read, an explicit empty list, refresh, and retryable read failure for the home screen.',
-    replaced: '`tasks = []` + `loaded` + `error`, where a pending read was indistinguishable from completion.',
-    states: ['empty', 'error', 'idle', 'loading', 'ready', 'refreshing'],
-    events: [
-      'ERROR',
-      'LOAD',
-      'LOAD_FAILURE',
-      'LOAD_SUCCESS',
-      'REFRESH',
-      'REFRESH_FAILURE',
-      'REFRESH_SUCCESS',
-      'RETRY',
-    ],
-    guarantees: [
-      'A pending read is never mistaken for a completed one.',
-      'Refreshing keeps the last good rows on screen instead of blanking the list.',
-      'A failed refresh surfaces the error without discarding local data.',
-      'A first read that fails has a retry path, not a permanent empty screen.',
-    ],
-  },
-  {
-    id: 'transfer',
-    title: 'Export and import',
-    summary:
-      'Read-only export, and a destructive import that must be inspected and confirmed.',
-    replaced: '`isImporting` with the file parse and the database write in the same try block.',
-    states: [
-      'applying',
-      'confirming',
-      'error',
-      'exported',
-      'exporting',
-      'idle',
-      'imported',
-      'inspecting',
-    ],
-    events: [
-      'APPLY',
-      'APPLY_DONE',
-      'APPLY_FAILURE',
-      'CANCEL',
-      'CONFIRM',
-      'EXPORT',
-      'EXPORT_DONE',
-      'IMPORT',
-      'RESET',
-      'RETRY',
-    ],
-    guarantees: [
-      'An import can never write before its preview is confirmed.',
-      'Cancelling at any step returns to idle with nothing applied.',
-      'A failed apply surfaces the error and keeps the retry path.',
-    ],
-  },
-  {
-    id: 'undo',
-    title: 'Undo window',
-    summary:
-      'A single reversible release at a time, with a bounded window and a guarded restore.',
-    replaced: 'A setTimeout in a handler that could close a newer snackbar.',
-    states: ['hidden', 'restoring', 'visible'],
-    events: ['DISMISS', 'RESTORE', 'SHOW', 'UNDO'],
-    guarantees: [
-      'Undo after the five second window is ignored by construction.',
-      'Showing a second item restarts the window instead of leaving a stale timer.',
-      'Undo cannot fire twice while a restore is running.',
+      'Changing position or scenario clears the inspected hand, so no cell is selected in a range it does not belong to.',
+      'The summary percentage and the grid are computed from the same preset.',
     ],
   },
 ];
 
-/** JSON-safe agent view of the catalog. */
-export function getAgentCatalog(): { schemaVersion: 1; machines: readonly MachineDoc[] } {
-  return { schemaVersion: 1, machines: MACHINE_CATALOG };
+export function getAgentCatalog(): AgentCatalog {
+  return { schemaVersion: AGENT_SCHEMA_VERSION, machines: MACHINE_CATALOG };
 }
+
+export function catalogFor(id: string): AgentMachineDoc | undefined {
+  return MACHINE_CATALOG.find((machine) => machine.id === id);
+}
+
+/** Markdown for docs/state-machines.md. Generated, never hand-edited. */
+export function renderCatalogMarkdown(): string {
+  const lines: string[] = [
+    '# State machines',
+    '',
+    '<!-- Generated by packages/state/src/catalog.test.ts. Do not edit by hand. -->',
+    '',
+    `${MACHINE_CATALOG.length} machines, ${AGENT_SCHEMA_VERSION} schema version. Every entry is drift-tested against its implementation.`,
+    '',
+    '| Machine | States | Events |',
+    '| --- | --- | --- |',
+    ...MACHINE_CATALOG.map(
+      (machine) => `| \`${machine.id}\` | ${machine.states.map((state) => `\`${state}\``).join(' · ')} | ${machine.events.join(', ')} |`,
+    ),
+    '',
+  ];
+
+  for (const machine of MACHINE_CATALOG) {
+    lines.push(`## ${machine.id} — ${machine.title}`, '', machine.summary, '', `**Replaces:** ${machine.replaced}`, '', '**Guarantees**', '');
+    for (const guarantee of machine.guarantees) lines.push(`- ${guarantee}`);
+    lines.push('', '**States**', '');
+    for (const state of machine.states) lines.push(`- \`${machine.id}.${state}\``);
+    lines.push('', '**Events**', '');
+    for (const event of machine.events) lines.push(`- \`${event}\``);
+    lines.push('');
+  }
+
+  lines.push('## Inspection', '', '`GET /api/session` (web) and the in-app inspector expose the same JSON:', '', '```json', JSON.stringify(getAgentCatalog(), null, 2).slice(0, 600) + '\n...', '```', '');
+  lines.push('Live state is available in the app at **/inspector**, and through `getSessionState()` in `@poker/state`.', '');
+  return lines.join('\n');
+}
+
+/** Registry keys, exported for the drift test. */
+export const REGISTERED_IDS = Object.keys(MACHINE_REGISTRY).sort();

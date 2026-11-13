@@ -1,21 +1,15 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "allowJs": true,
-    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
+    "jsx": "react-jsx",
     "paths": {
-      "@do/*": ["../../packages/*/src"],
-      "~/*": ["./src/*"],
-      "react-native": ["./node_modules/react-native"]
+      "@poker/design": ["../../packages/design/src/index.ts"],
+      "@poker/domain": ["../../packages/domain/src/index.ts"],
+      "@poker/state": ["../../packages/state/src/index.ts"],
+      "@poker/data": ["../../packages/data/src/index.ts"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"],
-  "exclude": ["node_modules", "dist", ".expo"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

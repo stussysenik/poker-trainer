@@ -1,142 +1,136 @@
 /**
- * Tokens are the only place numbers live. Components pick from these scales,
- * never from arbitrary values — that is what keeps a black-and-white product
- * looking intentional instead of merely colourless.
+ * Tokens are the only place raw numbers live.
  *
- * The spacing scale is a 4pt grid with a 2pt half-step; type sizes follow a
- * near-modular ramp rather than ad-hoc pixel values.
+ * Every value is a step on a scale, never a bespoke number chosen per screen.
+ * That is the whole trick behind a black-and-white product that reads as
+ * deliberate rather than merely colourless: one ramp, one rhythm, no exceptions.
  */
 
-/** 12-step neutral ramp, Radix-shaped but anchored on true black for dark. */
+/** 12-step neutral ramp, Radix-shaped. Light runs ink-on-paper, dark paper-on-ink. */
 export const NEUTRALS = {
   light: [
-    '#fcfcfc',
-    '#f8f8f8',
-    '#f1f1f1',
-    '#e9e9e9',
-    '#e1e1e1',
-    '#d9d9d9',
-    '#cecece',
-    '#bbbbbb',
-    '#8d8d8d',
-    '#838383',
-    '#646464',
-    '#1c1c1c',
+    '#fcfcfc', // 1 canvas
+    '#f9f9f9', // 2
+    '#f0f0f0', // 3 sunken
+    '#e8e8e8', // 4
+    '#e0e0e0', // 5 border
+    '#d9d9d9', // 6 border strong
+    '#cecece', // 7
+    '#b4b4b4', // 8 tertiary text
+    '#8b8b8b', // 9
+    '#6f6f6f', // 10 secondary text
+    '#3d3d3d', // 11
+    '#111111', // 12 primary text
   ],
   dark: [
-    '#000000',
-    '#0a0a0a',
-    '#111111',
-    '#171717',
-    '#1f1f1f',
-    '#272727',
-    '#363636',
-    '#4d4d4d',
-    '#6a6a6a',
-    '#8f8f8f',
-    '#b4b4b4',
-    '#f2f2f2',
+    '#000000', // 1 canvas
+    '#0b0b0b', // 2
+    '#141414', // 3 sunken
+    '#1b1b1b', // 4
+    '#262626', // 5 border
+    '#333333', // 6 border strong
+    '#414141', // 7
+    '#5c5c5c', // 8 tertiary text
+    '#7d7d7d', // 9
+    '#a0a0a0', // 10 secondary text
+    '#c9c9c9', // 11
+    '#f5f5f5', // 12 primary text
   ],
 } as const;
 
-/** Opacity ramp for data marks, so a heatmap reads without introducing colour. */
-export const MARK_OPACITY = [0.1, 0.28, 0.5, 0.72, 1] as const;
+export type Appearance = 'light' | 'dark';
 
-/** Returns points for a step; useful for imperative math (gestures, layout). */
-export function neutral(step: number, appearance: 'light' | 'dark' = 'light'): string {
-  return NEUTRALS[appearance][step - 1] ?? NEUTRALS[appearance][0];
-}
-
-/** Opacity for a count, clamped to the ramp length. */
-export function markOpacity(count: number): number {
-  return MARK_OPACITY[Math.min(Math.max(count, 0), MARK_OPACITY.length - 1)] ?? 0;
+/** Returns a ramp step (1-12). Out-of-range input clamps to the ramp ends. */
+export function neutral(step: number, appearance: Appearance = 'light'): string {
+  const ramp = NEUTRALS[appearance];
+  const index = Math.min(Math.max(Math.round(step), 1), 12) - 1;
+  return ramp[index] ?? ramp[0];
 }
 
 /**
- * Spacing scale is a 4pt grid with a 2pt half-step.
- * Steps 0-11 correspond to 0px, 2px, 4px, 8px, 12px, 16px, 24px, 32px, 48px, 64px, 96px, 128px
+ * Spacing is a 4pt grid with a 2pt half-step.
+ * 0 → 0, 1 → 2, 2 → 4, 3 → 8, 4 → 12, 5 → 16, 6 → 20, 7 → 24,
+ * 8 → 32, 9 → 40, 10 → 48, 11 → 64, 12 → 80, 13 → 96
  */
-export const SPACING_STEPS = [0, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128] as const;
-export type SpaceStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+export const SPACE = [0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96] as const;
+export type SpaceStep = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 
-/** Returns spacing for a step; useful for imperative math. */
-export function space(step: number): number {
-  return SPACING_STEPS[step] ?? 0;
+export function space(step: SpaceStep): number {
+  return SPACE[step] ?? 0;
 }
 
-/** Radii scale - Radix-like, no shadows. */
+/** Radii. Nothing is fully rounded except pills and avatars, which say so explicitly. */
 export const RADII = {
   none: 0,
-  xs: 2,
-  sm: 4,
+  xs: 3,
+  sm: 5,
   md: 8,
   lg: 12,
-  xl: 20,
-  full: 999,
+  xl: 16,
+  pill: 999,
 } as const;
 export type RadiusKey = keyof typeof RADII;
 
-/** Typography token. */
 export interface TypeToken {
-  readonly fontSize: number;
+  readonly size: number;
   readonly lineHeight: number;
-  readonly letterSpacing: number;
-  readonly weight: '300' | '400' | '500' | '600';
+  readonly tracking: number;
+  readonly weight: '400' | '500' | '600';
 }
 
-/** Type scale following a near-modular ramp. */
+/**
+ * A restrained ramp, tuned for a phone held in one hand: comfortable measure,
+ * negative tracking on the large sizes, generous leading on body copy.
+ */
 export const TYPE = {
-  micro: { fontSize: 10, lineHeight: 13, letterSpacing: 0.5, weight: '400' },
-  caption: { fontSize: 11, lineHeight: 14, letterSpacing: 0.5, weight: '400' },
-  small: { fontSize: 12, lineHeight: 16, letterSpacing: 0.3, weight: '400' },
-  label: { fontSize: 13, lineHeight: 18, letterSpacing: 0.2, weight: '500' },
-  body: { fontSize: 14, lineHeight: 20, letterSpacing: 0.1, weight: '400' },
-  title: { fontSize: 17, lineHeight: 24, letterSpacing: -0.2, weight: '500' },
-  heading: { fontSize: 22, lineHeight: 28, letterSpacing: -0.4, weight: '500' },
-  statement: { fontSize: 26, lineHeight: 32, letterSpacing: -0.6, weight: '400' },
-  numeral: { fontSize: 48, lineHeight: 52, letterSpacing: -2.0, weight: '500' },
-  oversized: { fontSize: 64, lineHeight: 68, letterSpacing: -3.0, weight: '300' },
-} as const;
+  micro: { size: 10, lineHeight: 13, tracking: 0.6, weight: '500' },
+  caption: { size: 12, lineHeight: 16, tracking: 0.1, weight: '400' },
+  footnote: { size: 13, lineHeight: 18, tracking: 0.05, weight: '400' },
+  body: { size: 15, lineHeight: 22, tracking: 0.05, weight: '400' },
+  bodyStrong: { size: 15, lineHeight: 22, tracking: 0.05, weight: '600' },
+  title: { size: 17, lineHeight: 24, tracking: -0.1, weight: '600' },
+  headline: { size: 20, lineHeight: 26, tracking: -0.3, weight: '600' },
+  title2: { size: 24, lineHeight: 30, tracking: -0.5, weight: '600' },
+  title1: { size: 30, lineHeight: 36, tracking: -0.7, weight: '600' },
+  display: { size: 40, lineHeight: 44, tracking: -1.2, weight: '600' },
+  numeral: { size: 56, lineHeight: 56, tracking: -2.2, weight: '500' },
+} as const satisfies Record<string, TypeToken>;
 
-/** A type variant for programmatic access. */
 export type TypeVariant = keyof typeof TYPE;
 
-/** Motion durations and easing curves - deterministic, accessible. */
+/** Motion. Durations are short enough to read as response, not as animation. */
 export const MOTION = {
   duration: {
     instant: 0,
     fast: 120,
-    base: 200,
-    slow: 320,
-    deliberate: 520,
+    base: 180,
+    slow: 260,
+    deliberate: 420,
   },
   easing: {
     standard: [0.2, 0, 0, 1],
-    emphasized: [0.2, 0.8, 0.2, 1],
-    exit: [0.4, 0, 1, 1],
+    enter: [0.05, 0.7, 0.1, 1],
+    exit: [0.3, 0, 0.8, 0.15],
   },
-  spring: {
-    rest: { damping: 26, stiffness: 280, mass: 0.9 },
-    commit: { damping: 30, stiffness: 220, mass: 1 },
-  },
+  stagger: 24,
 } as const;
 
-/** Layout constants adapted for poker UI. */
+/** Layout constants. One content width keeps every screen on the same axis. */
 export const LAYOUT = {
-  /** Maximum width for poker content before calm breaks down. */
-  contentMaxWidth: 420,
-  gutter: 16,
-  headerHeight: 56,
-  sectionHeaderHeight: 44,
-  buttonHeight: 48,
-  inputHeight: 44,
-  /** The minimum touch target: 44pt square. */
+  contentMaxWidth: 480,
+  gutter: 20,
+  headerHeight: 48,
   controlHeight: 44,
-  iconSize: 20,
-  iconSmall: 16,
-  /** Card and chip dimensions visual guidelines. */
-  cardHeight: 68,
-  cardWidth: 96,
-  chipSize: 32,
-  chipStackHeight: 40,
+  controlHeightLarge: 52,
+  iconSize: 18,
+  hairline: 1,
+  cardAspect: 1.4,
 } as const;
+
+/** Opacity ladder for data marks, so a heatmap reads without introducing colour. */
+export const MARK_OPACITY = [0.06, 0.16, 0.32, 0.55, 0.82, 1] as const;
+
+export function markOpacity(level: number): number {
+  const index = Math.min(Math.max(Math.floor(level), 0), MARK_OPACITY.length - 1);
+  return MARK_OPACITY[index] ?? 0;
+}

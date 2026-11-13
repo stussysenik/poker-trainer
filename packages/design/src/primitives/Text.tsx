@@ -1,65 +1,58 @@
 import React from 'react';
-import { TextStyle, Text as RNText } from 'react-native';
-import { useTheme, type ColorRole } from '../theme';
-import { TYPE } from '../tokens';
+import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import { TYPE, type TypeVariant } from '../tokens';
+import { toneColor, useTheme, type Tone } from '../theme';
 
 /**
- * Text primitive - uses token-driven typography.
- * All text sizes come from the TYPE scale.
+ * Text carries the type ramp. Screens pick a variant; they never set fontSize.
+ * Tracking, leading and weight travel together as one decision.
  */
-export interface TextProps {
-  /** Type variant key (micro, caption, body, title, heading, etc.). */
-  variant?: keyof typeof TYPE;
-  /** Custom font size override. */
-  fontSize?: number;
-  /** Custom line height override. */
-  lineHeight?: number;
-  /** Letter spacing override. */
-  letterSpacing?: number;
-  /** Font weight. */
-  weight?: '300' | '400' | '500' | '600';
-  /** Semantic color role. */
-  color?: ColorRole;
-  /** Custom style override. */
-  style?: TextStyle;
-  /** Appearance: 'light' or 'dark'. */
-  appearance?: 'light' | 'dark';
-  /** Text content. */
-  children?: React.ReactNode;
+
+export interface TextProps extends RNTextProps {
+  variant?: TypeVariant;
+  tone?: Tone;
+  align?: TextStyle['textAlign'];
+  /** Uppercase micro-labels. Tracking is already baked into the ramp. */
+  caps?: boolean;
+  /** Tabular figures for anything that updates, so numbers do not jitter. */
+  tabular?: boolean;
+  /** Monospace-like numerals for the big readouts. */
+  numeric?: boolean;
 }
 
-/**
- * A text primitive that uses token-driven typography.
- * Components should always ask for semantic roles, never raw colors.
- */
-export const Text = React.forwardRef<React.ComponentRef<typeof RNText>, TextProps>(({ variant, fontSize, lineHeight, letterSpacing, weight, color, appearance, style, children }, ref) => {
-  const { colors } = useTheme(appearance);
-  const typeScale = variant ? TYPE[variant] : TYPE.body;
-
-  const computedFontSize = fontSize ?? typeScale.fontSize;
-  const computedLineHeight = lineHeight ?? typeScale.lineHeight;
-  const computedLetterSpacing = letterSpacing !== undefined ? letterSpacing : typeScale.letterSpacing;
-  const computedWeight = weight ?? typeScale.weight;
-
-  const colorValue = color !== undefined ? colors[color] : colors.text;
+export function Text({
+  variant = 'body',
+  tone = 'default',
+  align,
+  caps,
+  tabular = true,
+  numeric,
+  style,
+  children,
+  ...rest
+}: TextProps) {
+  const theme = useTheme();
+  const token = TYPE[variant];
 
   return (
     <RNText
-      ref={ref}
+      {...rest}
       style={[
         {
-          fontSize: computedFontSize,
-          lineHeight: computedLineHeight,
-          letterSpacing: computedLetterSpacing,
-          fontWeight: computedWeight,
-          color: colorValue,
+          fontSize: token.size,
+          lineHeight: token.lineHeight,
+          letterSpacing: token.tracking,
+          fontWeight: token.weight,
+          color: toneColor(theme, tone),
+          textAlign: align,
+          fontVariant: tabular ? ['tabular-nums'] : undefined,
+          ...(numeric ? { fontFamily: 'ui-monospace' } : null),
         },
+        caps ? { textTransform: 'uppercase', letterSpacing: token.tracking + 0.4 } : null,
         style,
       ]}
     >
       {children}
     </RNText>
   );
-});
-
-Text.displayName = 'Text';
+}

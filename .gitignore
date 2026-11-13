@@ -1,17 +1,9 @@
-# dependencies
 node_modules/
-
-# build output
+.expo/
 dist/
 web-build/
-*.tsbuildinfo
-
-# expo
-.expo/
-
-# caches / logs
-.cache/
 *.log
-
-# os noise
 .DS_Store
+.env
+.env.local
+coverage/

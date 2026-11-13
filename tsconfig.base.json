@@ -1,19 +1,27 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "allowJs": true,
-    "strict": true,
-    "skipLibCheck": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
     "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
     "paths": {
-      "@do/*": ["./packages/*/src"],
-      "react-native": ["./apps/mobile/node_modules/react-native"]
+      "@poker/design": ["./packages/design/src/index.ts"],
+      "@poker/domain": ["./packages/domain/src/index.ts"],
+      "@poker/state": ["./packages/state/src/index.ts"],
+      "@poker/data": ["./packages/data/src/index.ts"]
     }
   },
-  "include": ["packages/**/*"]
+  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"]
 }
